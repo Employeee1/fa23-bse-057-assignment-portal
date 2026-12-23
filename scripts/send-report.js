@@ -18,7 +18,7 @@ async function main() {
   const body = fs.readFileSync(reportFile, 'utf8');
   const url = `${baseUrl}/report`;
 
-  for (let attempt = 1; attempt <= 5; attempt++) {
+  for (let attempt = 1; attempt <= 8; attempt++) {
     try {
       const res = await fetch(url, {
         method: 'POST',
@@ -36,7 +36,7 @@ async function main() {
     } catch (e) {
       console.warn(`Attempt ${attempt}: ${e.message}`);
     }
-    await new Promise((r) => setTimeout(r, attempt * 3000));
+    await new Promise((r) => setTimeout(r, attempt * 5000));
   }
   console.error('::error::Could not deliver the test report to the local receiver.');
   process.exit(1);
