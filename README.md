@@ -1,31 +1,22 @@
 # Assignment Submission Portal
 
-A simple portal where students submit their name, registration number, assignment title, and a submission URL. Valid submissions are saved to `data/submissions.json` and listed on the page. Every push runs the automated tests on GitHub Actions. The test report is sent to a receiver on the instructor's computer, which saves it as `test-report.json`.
+A simple portal where students submit their name, registration number, assignment title, and a submission URL. Valid submissions are saved and listed on the page.
 
-## Requirements
+The portal runs in Docker. Jenkins builds, tests, and deploys it on every push to this repository.
 
-- Node.js 22.9 or newer
-- [cloudflared](https://github.com/cloudflare/cloudflared/releases), only for the receiver tunnel
+## Configuration
 
-```bash
-npm install
-```
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT` | `3000` | Port the portal listens on |
+| `HOST` | `0.0.0.0` | Address the portal listens on (`0.0.0.0` makes it reachable from outside a container) |
+| `DATA_DIR` | `./data` (`/app/data` in the image) | Directory that holds `submissions.json`, the portal's only data |
 
-## Run the application
+The tests start the portal with a new temporary data directory for every test and delete it afterwards, so they never touch `DATA_DIR`.
 
-```bash
-npm start
-```
+`GET /health` returns `{"status":"ok"}` while the portal is running.
 
-Open http://localhost:3000. Set `PORT` to use a different port.
-
-## Run the tests
-
-```bash
-npm test
-```
-
-This runs the tests in `test/` and prints the results. It also writes `reports/test-report.json` and exits with code 1 if any test fails.
+## Tests
 
 | Test case | Expected result |
 |---|---|
@@ -35,57 +26,113 @@ This runs the tests in `test/` and prints the results. It also writes `reports/t
 | Missing fields | All four missing fields are reported |
 | Non-http URL scheme (`ftp://`) | Rejected and not saved |
 
-## Start the report receiver
+`npm test` writes `reports/test-report.json` and a JUnit report, `reports/junit.xml`. It exits with code 1 if any test fails.
 
-The receiver needs two terminals, and both must stay open while pipelines run.
-
-First create a `.env` file in the project root (it is gitignored). Its value must match the `RECEIVER_TOKEN` secret.
-
-```
-RECEIVER_TOKEN=<same value as the RECEIVER_TOKEN secret>
-```
+## Method 1: Dockerfile and docker run
 
 ```bash
-# Terminal 1: local HTTP receiver on http://localhost:5050
-npm run receiver
+# Build the image
+docker build -t assignment-portal:latest .
 
-# Terminal 2: public tunnel to the receiver
-npm run tunnel
+# Start the portal with a published port and a named volume on the data directory
+docker volume create portal-docker-data
+docker run -d --name portal-docker -p 3001:3000 -v portal-docker-data:/app/data assignment-portal:latest
+# Open http://localhost:3001
+
+# Run the tests in a container made from the same image
+docker run --rm assignment-portal:latest npm test
 ```
 
-`npm run tunnel` starts a Cloudflare quick tunnel. It writes the tunnel's public URL into the repository's `RECEIVER_URL` Actions variable, using `GH_TOKEN` or your stored git credentials for GitHub. If neither is available, set that variable yourself to the printed URL.
+To check persistence:
 
-Each pipeline run sends its report to `POST /report`, which:
+1. Save a submission.
+2. Remove the container with `docker rm -f portal-docker`.
+3. Start a new container from the same image and volume:
 
-- saves it as `received-reports/test-report.json`, replacing the previous report
-- keeps a copy of every report in `received-reports/history/`
+   ```bash
+   docker run -d --name portal-docker-2 -p 3001:3000 -v portal-docker-data:/app/data assignment-portal:latest
+   ```
 
-`GET /report` returns the latest report.
+4. The submission is still listed.
 
-The report contains:
+## Method 2: Docker Compose
 
-- repository, branch, commit SHA, pipeline run ID, number and URL, and execution timestamp
-- every test's name, result, and failure message
-- total, passed, and failed counts, and the overall status
+`compose.yaml` defines two services:
 
-## CI/CD pipeline (`.github/workflows/ci.yml`)
+- `portal`: built from the `Dockerfile`, published on port 3000, with the named volume `portal-data` mounted on `/app/data`, and a healthcheck
+- `test`: runs the automated tests in a container from the same image
 
-On every push, the **Test** job:
+```bash
+# Build the image and start the portal
+docker compose up -d --build
+# Open http://localhost:3000
 
-1. installs dependencies and runs `npm test`. A failing test fails this job.
-2. always sends the report to the receiver and emails it, whether the tests passed or failed.
-3. uploads the report as a run artifact.
+# Run the tests in a container
+docker compose run --rm test
 
-The **Deploy to GitHub Pages** job runs only for pushes to `main`, and only if the Test job passed. When tests fail it is skipped, so the published site stays as it was. The published site is the static frontend in `public/`. GitHub Pages cannot run the backend, so this demo stores submissions in the browser's local storage.
+# Stop and remove the containers. The portal-data volume is kept.
+docker compose down
 
-### Repository settings
+# Start again. Saved submissions are still there.
+docker compose up -d
+```
 
-| Name | Kind | Purpose |
-|---|---|---|
-| `RECEIVER_URL` | variable | Tunnel URL of the receiver. `npm run tunnel` sets it. |
-| `RECEIVER_TOKEN` | secret | Shared token that the receiver checks (`X-Report-Token` header) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | secrets | SMTP account for the email report. For Gmail, use `smtp.gmail.com`, port `465`, and an app password. |
-| `REPORT_EMAIL_TO` | variable | Address that receives the email report |
-| `REPORT_EMAIL_FROM` | variable | Optional sender address |
+`docker compose down -v` also deletes the named volumes declared in `compose.yaml`. It removes `portal-data`, so every saved submission is lost, and the next `docker compose up -d` starts with an empty portal.
 
-The email step is skipped until the SMTP secrets and `REPORT_EMAIL_TO` are set.
+Check the volume with:
+
+```bash
+docker volume ls --filter name=portal-data
+docker volume inspect portal-data
+```
+
+## Jenkins pipeline
+
+`Jenkinsfile` stages, in order:
+
+| Stage | What it does |
+|---|---|
+| Docker Versions | Prints `docker version` and `docker compose version` |
+| Build | `docker build`, tagged `assignment-portal:<short commit SHA>` and `assignment-portal:build-<build number>` |
+| Test with Docker | `docker run` of the tests in a container from that image |
+| Test with Compose | `docker compose run` of the `test` service with the same image |
+| Deploy | Runs only if both test stages pass. Starts or updates the portal with `docker compose up -d` on the `portal-data` volume. |
+| Push to Docker Hub | Logs in with the Jenkins credential `dockerhub` and pushes `<user>/assignment-portal:<full commit SHA>` |
+| Health Check | Waits for the container healthcheck to report `healthy`, then sends HTTP requests to the portal. Fails the build if either check fails. |
+
+A failing test fails its stage, so the later stages are skipped and the running portal and its data stay unchanged. After every run, passing or failing, both test stages:
+
+- copy their JUnit XML into `test-results/`
+- remove their test containers
+
+Jenkins then publishes the JUnit results.
+
+### Start Jenkins
+
+Jenkins runs in Docker from `jenkins/`. Its image contains the Docker CLI and the Compose plugin, and it uses the host's Docker engine through `/var/run/docker.sock`. Configuration as Code (`jenkins/casc.yaml`) creates:
+
+- the admin user
+- the `dockerhub` credential, stored in the Jenkins credentials store
+- the `assignment-portal` Pipeline job, which reads its pipeline from the `Jenkinsfile` in this repository (Pipeline script from SCM) and has the GitHub push trigger enabled
+
+```bash
+cp jenkins/.env.example jenkins/.env      # fill in the admin password and Docker Hub token
+docker compose -f jenkins/compose.yaml up -d --build
+# Open http://localhost:8080 and sign in as admin
+```
+
+`jenkins/.env` is ignored by git, so no credentials are stored in the repository.
+
+### GitHub webhook
+
+GitHub cannot reach `localhost`, so the webhook goes through a Cloudflare quick tunnel:
+
+```bash
+npm run jenkins:tunnel
+```
+
+This opens a tunnel to `http://localhost:8080`. It then creates the repository's push webhook, or updates it if it already exists, to point at `<tunnel URL>/github-webhook/`. It uses `GH_TOKEN` or your stored git credentials for GitHub. Keep it running, because every push now starts a Jenkins build automatically.
+
+## Lab midterm (GitHub Actions)
+
+The midterm workflow `.github/workflows/ci.yml` and the report receiver (`npm run receiver`, `npm run tunnel`) are still in the repository. See the commit history for their setup.

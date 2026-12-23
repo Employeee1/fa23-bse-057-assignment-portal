@@ -5,13 +5,14 @@ const os = require('node:os');
 const path = require('node:path');
 const { createApp } = require('../src/app');
 
+// Every test gets its own temporary data directory, never the portal's real DATA_DIR.
 let server;
 let baseUrl;
-let dataFile;
+let dataDir;
 
 beforeEach(async () => {
-  dataFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'portal-')), 'submissions.json');
-  server = createApp({ dataFile }).listen(0);
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'portal-test-'));
+  server = createApp({ dataDir }).listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   baseUrl = `http://127.0.0.1:${server.address().port}`;
 });
@@ -19,7 +20,7 @@ beforeEach(async () => {
 afterEach(async () => {
   server.closeAllConnections();
   await new Promise((resolve) => server.close(resolve));
-  fs.rmSync(path.dirname(dataFile), { recursive: true, force: true });
+  fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
 const validSubmission = {

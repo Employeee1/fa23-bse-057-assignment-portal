@@ -1,0 +1,22 @@
+name: portal-jenkins
+
+services:
+  jenkins:
+    build: .
+    image: portal-jenkins:latest
+    container_name: fa23-bse-057-final-jenkins
+    # root so the pipeline can use the host Docker socket
+    user: root
+    ports:
+      - "127.0.0.1:8080:8080"
+    env_file: .env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+
+volumes:
+  jenkins-home:
+    name: fa23-bse-057-final-jenkins-home

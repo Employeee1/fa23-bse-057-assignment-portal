@@ -1,0 +1,41 @@
+$ docker build -t assignment-portal:latest . 2>&1 | tail -3
+#12 unpacking to docker.io/library/assignment-portal:latest
+#12 unpacking to docker.io/library/assignment-portal:latest 0.3s done
+#12 DONE 1.0s
+
+$ docker volume create portal-docker-data
+portal-docker-data
+
+$ docker run -d --name portal-docker -p 3001:3000 -v portal-docker-data:/app/data assignment-portal:latest
+86cf2d9c980ea6a3af504d4d843c1a6f5dd581d5019493ea7058657f6a2640c1
+
+$ docker ps --filter name=portal-docker --format "table {{.Names}}\t{{.Image}}\t{{.Ports}}\t{{.Status}}"
+NAMES           IMAGE                      PORTS                                         STATUS
+portal-docker   assignment-portal:latest   0.0.0.0:3001->3000/tcp, [::]:3001->3000/tcp   Up 3 seconds
+
+$ curl -s -X POST http://localhost:3001/api/submissions -H 'Content-Type: application/json' -d '{"name":"Shahab Ahmed","regNo":"FA23-BSE-057","title":"Lab Final - Docker run","url":"https://github.com/Employeee1/fa23-bse-057-assignment-portal"}'
+{"message":"Submission saved","submission":{"id":1,"name":"Shahab Ahmed","regNo":"FA23-BSE-057","title":"Lab Final - Docker run","url":"https://github.com/Employeee1/fa23-bse-057-assignment-portal","submittedAt":"2026-12-23T14:33:52.890Z"}}
+$ curl -s http://localhost:3001/api/submissions
+[{"id":1,"name":"Shahab Ahmed","regNo":"FA23-BSE-057","title":"Lab Final - Docker run","url":"https://github.com/Employeee1/fa23-bse-057-assignment-portal","submittedAt":"2026-12-23T14:33:52.890Z"}]
+$ docker rm -f portal-docker
+portal-docker
+
+$ docker run -d --name portal-docker-2 -p 3001:3000 -v portal-docker-data:/app/data assignment-portal:latest
+19e85b9dd410542adae1b461a232d8fecac0507437a919ab1f84992db7d2ebb8
+
+$ curl -s http://localhost:3001/api/submissions
+[{"id":1,"name":"Shahab Ahmed","regNo":"FA23-BSE-057","title":"Lab Final - Docker run","url":"https://github.com/Employeee1/fa23-bse-057-assignment-portal","submittedAt":"2026-12-23T14:33:52.890Z"}]
+$ docker run --rm assignment-portal:latest npm test 2>&1 | tail -12
+✔ Missing fields are all reported (12.728746ms)
+✔ Non-http URL scheme is rejected (13.026292ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 469.718385
+
+Report written to reports/test-report.json: PASSED (5/5 passed)
+

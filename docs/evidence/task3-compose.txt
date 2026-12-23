@@ -1,0 +1,62 @@
+$ docker compose build portal 2>&1 | tail -2
+#13 DONE 0.0s
+ Image assignment-portal:latest Built 
+
+$ docker compose up -d
+ Network assignment-portal_default Creating 
+ Network assignment-portal_default Created 
+ Volume portal-data Creating 
+ Volume portal-data Created 
+ Container assignment-portal Creating 
+ Container assignment-portal Created 
+ Container assignment-portal Starting 
+ Container assignment-portal Started 
+
+$ docker compose ps
+NAME                IMAGE                      COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+assignment-portal   assignment-portal:latest   "docker-entrypoint.s…"   portal    13 seconds ago   Up 12 seconds (healthy)   0.0.0.0:3000->3000/tcp, [::]:3000->3000/tcp
+
+$ curl -s -X POST http://localhost:3000/api/submissions -H 'Content-Type: application/json' -d '{"name":"Shahab Ahmed","regNo":"FA23-BSE-057","title":"Lab Final - Compose","url":"https://github.com/Employeee1/fa23-bse-057-assignment-portal"}'
+{"message":"Submission saved","submission":{"id":1,"name":"Shahab Ahmed","regNo":"FA23-BSE-057","title":"Lab Final - Compose","url":"https://github.com/Employeee1/fa23-bse-057-assignment-portal","submittedAt":"2026-12-23T14:34:23.321Z"}}
+$ curl -s http://localhost:3000/api/submissions
+[{"id":1,"name":"Shahab Ahmed","regNo":"FA23-BSE-057","title":"Lab Final - Compose","url":"https://github.com/Employeee1/fa23-bse-057-assignment-portal","submittedAt":"2026-12-23T14:34:23.321Z"}]
+$ docker compose down
+ Container assignment-portal Stopping 
+ Container assignment-portal Stopped 
+ Container assignment-portal Removing 
+ Container assignment-portal Removed 
+ Network assignment-portal_default Removing 
+ Network assignment-portal_default Removed 
+
+$ docker volume ls --filter name=portal-data
+DRIVER    VOLUME NAME
+local     portal-data
+
+$ docker compose up -d
+ Network assignment-portal_default Creating 
+ Network assignment-portal_default Created 
+ Container assignment-portal Creating 
+ Container assignment-portal Created 
+ Container assignment-portal Starting 
+ Container assignment-portal Started 
+
+$ docker compose ps
+NAME                IMAGE                      COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+assignment-portal   assignment-portal:latest   "docker-entrypoint.s…"   portal    12 seconds ago   Up 12 seconds (healthy)   0.0.0.0:3000->3000/tcp, [::]:3000->3000/tcp
+
+$ curl -s http://localhost:3000/api/submissions
+[{"id":1,"name":"Shahab Ahmed","regNo":"FA23-BSE-057","title":"Lab Final - Compose","url":"https://github.com/Employeee1/fa23-bse-057-assignment-portal","submittedAt":"2026-12-23T14:34:23.321Z"}]
+$ docker compose run --rm test 2>&1 | tail -12
+✔ Missing fields are all reported (10.55779ms)
+✔ Non-http URL scheme is rejected (14.560023ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 349.205611
+
+Report written to reports/test-report.json: PASSED (5/5 passed)
+

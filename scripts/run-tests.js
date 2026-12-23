@@ -1,4 +1,4 @@
-// Runs the test suite, prints results, and writes reports/test-report.json.
+// Runs the test suite, prints results, and writes reports/test-report.json and reports/junit.xml.
 // Exits with code 1 when any test fails so the CI test stage fails.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -8,6 +8,7 @@ const root = path.join(__dirname, '..');
 const reportsDir = path.join(root, 'reports');
 const rawFile = path.join(reportsDir, 'raw-results.json');
 const reportFile = path.join(reportsDir, 'test-report.json');
+const junitFile = path.join(reportsDir, 'junit.xml');
 
 const files = fs.readdirSync(path.join(root, 'test'))
   .filter((f) => f.endsWith('.test.js'))
@@ -17,9 +18,11 @@ fs.mkdirSync(reportsDir, { recursive: true });
 fs.rmSync(rawFile, { force: true });
 
 const result = spawnSync(process.execPath, [
+  '--disable-warning=MaxListenersExceededWarning',
   '--test',
   '--test-reporter=spec', '--test-reporter-destination=stdout',
   '--test-reporter=./scripts/json-reporter.mjs', `--test-reporter-destination=${path.relative(root, rawFile)}`,
+  '--test-reporter=junit', `--test-reporter-destination=${path.relative(root, junitFile)}`,
   ...files,
 ], { cwd: root, stdio: 'inherit' });
 

@@ -11,7 +11,8 @@
     "start": "node server.js",
     "test": "node scripts/run-tests.js",
     "receiver": "node --env-file-if-exists=.env receiver/receiver.js",
-    "tunnel": "node receiver/tunnel.js"
+    "tunnel": "node receiver/tunnel.js",
+    "jenkins:tunnel": "node jenkins/webhook-tunnel.js"
   },
   "dependencies": {
     "express": "^5.1.0",

@@ -1,0 +1,56 @@
+# Jenkins Configuration as Code. Secrets come from environment variables (jenkins/.env, not in git).
+jenkins:
+  systemMessage: "CSC418 Lab Final: containerised CI for the assignment submission portal"
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "${JENKINS_ADMIN_ID:-admin}"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+unclassified:
+  location:
+    url: "${JENKINS_URL:-http://localhost:8080/}"
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - usernamePassword:
+              scope: GLOBAL
+              id: dockerhub
+              description: Docker Hub access token used to push the portal image
+              username: "${DOCKERHUB_USERNAME:-}"
+              password: "${DOCKERHUB_TOKEN:-}"
+
+jobs:
+  - script: |
+      pipelineJob('assignment-portal') {
+        description('Builds, tests and deploys the assignment submission portal with Docker and Docker Compose.')
+        properties {
+          githubProjectUrl('${GITHUB_REPO_URL}')
+          pipelineTriggers {
+            triggers {
+              githubPush()
+            }
+          }
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote {
+                  url('${GITHUB_REPO_URL}.git')
+                }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(false)
+          }
+        }
+      }

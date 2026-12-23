@@ -3,13 +3,19 @@ const express = require('express');
 const { validateSubmission } = require('../public/validation');
 const { createStore } = require('./store');
 
-function createApp({ dataFile = path.join(__dirname, '..', 'data', 'submissions.json') } = {}) {
-  const store = createStore(dataFile);
+// All submissions live in one file inside dataDir (DATA_DIR in production, a temp dir in tests).
+function createApp({ dataDir } = {}) {
+  if (!dataDir) throw new Error('createApp needs a dataDir');
+  const store = createStore(path.join(dataDir, 'submissions.json'));
   const app = express();
 
   app.use(express.json());
   app.use(express.urlencoded({ extended: false }));
   app.use(express.static(path.join(__dirname, '..', 'public')));
+
+  app.get('/health', (req, res) => {
+    res.json({ status: 'ok', submissions: store.readAll().length });
+  });
 
   app.get('/api/submissions', (req, res) => {
     res.json(store.readAll());

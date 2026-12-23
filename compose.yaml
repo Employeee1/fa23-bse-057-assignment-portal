@@ -1,0 +1,32 @@
+name: assignment-portal
+
+services:
+  portal:
+    build: .
+    image: ${PORTAL_IMAGE:-assignment-portal:latest}
+    container_name: assignment-portal
+    ports:
+      - "${PORTAL_PORT:-3000}:3000"
+    environment:
+      PORT: "3000"
+      DATA_DIR: /app/data
+    volumes:
+      - portal-data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+
+  # Runs the automated tests in a container: docker compose run --rm test
+  test:
+    build: .
+    image: ${PORTAL_IMAGE:-assignment-portal:latest}
+    command: ["npm", "test"]
+    profiles: ["test"]
+
+volumes:
+  portal-data:
+    name: portal-data

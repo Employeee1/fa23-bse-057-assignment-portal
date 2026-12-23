@@ -6,3 +6,7 @@ tools/
 .env
 *.log
 *.pdf
+test-results/
+docs/screenshots/raw/
+jenkins/.env
+*.docx
