@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Assignment Submission Portal</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Assignment Submission Portal</h1>
+    <p class="subtitle">Submit a link to your assignment.</p>
+    <p id="mode-banner" class="banner" hidden>Static demo mode: submissions are stored in this browser only.</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>New submission</h2>
+      <form id="submission-form" novalidate>
+        <label for="name">Student name</label>
+        <input id="name" name="name" type="text" autocomplete="name">
+
+        <label for="regNo">Registration number</label>
+        <input id="regNo" name="regNo" type="text" placeholder="FA23-BSE-000">
+
+        <label for="title">Assignment title</label>
+        <input id="title" name="title" type="text">
+
+        <label for="url">Submission URL</label>
+        <input id="url" name="url" type="url" placeholder="https://github.com/you/assignment">
+
+        <button type="submit">Submit</button>
+      </form>
+      <div id="message" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="card">
+      <h2>Saved submissions</h2>
+      <table>
+        <thead>
+          <tr><th>#</th><th>Name</th><th>Reg. No.</th><th>Assignment</th><th>Link</th><th>Submitted</th></tr>
+        </thead>
+        <tbody id="submissions"></tbody>
+      </table>
+      <p id="empty" class="muted">No submissions yet.</p>
+    </section>
+  </main>
+
+  <script src="validation.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

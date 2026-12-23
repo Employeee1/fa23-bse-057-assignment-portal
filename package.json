@@ -1,0 +1,20 @@
+{
+  "name": "assignment-submission-portal",
+  "version": "1.0.0",
+  "description": "Assignment submission portal with automated testing (CSC418 Lab Midterm)",
+  "main": "server.js",
+  "private": true,
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node scripts/run-tests.js",
+    "receiver": "node --env-file-if-exists=.env receiver/receiver.js",
+    "tunnel": "node receiver/tunnel.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "nodemailer": "^7.0.0"
+  }
+}

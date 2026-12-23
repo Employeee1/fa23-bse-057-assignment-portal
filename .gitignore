@@ -1,0 +1,8 @@
+node_modules/
+data/
+reports/
+received-reports/
+tools/
+.env
+*.log
+*.pdf
