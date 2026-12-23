@@ -75,12 +75,21 @@ function startTunnel() {
   child = spawn(findCloudflared(), ['tunnel', '--no-autoupdate', '--url', `http://localhost:${JENKINS_PORT}`], {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  // cloudflared can hang while requesting a quick tunnel; restart it if no URL arrives in time.
+  const current = child;
+  const watchdog = setTimeout(() => {
+    if (!published) {
+      console.log('No tunnel URL after 45s, restarting cloudflared...');
+      current.kill();
+    }
+  }, 45000);
 
   function onOutput(chunk) {
     const text = chunk.toString();
     const match = text.match(/https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/);
     if (match && !published) {
       published = true;
+      clearTimeout(watchdog);
       console.log(`Tunnel open: ${match[0]} -> http://localhost:${JENKINS_PORT}`);
       pointWebhookAt(`${match[0]}/github-webhook/`).catch((e) => console.error(`Could not set webhook: ${e.message}`));
     }
@@ -93,8 +102,9 @@ function startTunnel() {
     process.exit(1);
   });
   child.on('exit', (code) => {
+    clearTimeout(watchdog);
     console.log(`cloudflared exited with code ${code}`);
-    if (attempts < 5) setTimeout(startTunnel, 5000);
+    if (attempts < 30) setTimeout(startTunnel, 5000);
     else process.exit(code || 1);
   });
 }
